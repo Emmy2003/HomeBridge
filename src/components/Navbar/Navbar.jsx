@@ -1,111 +1,78 @@
-import React, { useState, useEffect, useRef } from 'react';
-import Logo from '../../asset/logo.jpeg'; // Ensure this path is correct based on your project structure
+import { useState, useEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Home, Search, MessageSquare, LogOut, User, FileText, ShieldCheck } from 'lucide-react'
+import useAuthStore from '../../store/authStore'
+import useChatStore from '../../store/chatStore'
+import Logo from '../../asset/logo.jpeg'
 
 export default function Navbar() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [activeSection, setActiveSection] = useState('home');
-  const menuRef = useRef(null);
+  const [isOpen, setIsOpen] = useState(false)
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [activeSection, setActiveSection] = useState('home')
+  const menuRef = useRef(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { user, isAuthenticated, role, logout } = useAuthStore()
+  const { conversations } = useChatStore()
+  const unreadCount = conversations.reduce((sum, c) => sum + (c.unread || 0), 0)
+
+  const isRouterApp = true // using React Router, not anchor scroll
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 20)
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setIsOpen(false)
+    }
+    if (isOpen) document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isOpen])
+
+  const handleLogout = () => { logout(); navigate('/'); setIsOpen(false) }
 
   const navItems = [
-    { id: 'home', label: 'Home' },
-    { id: 'services', label: 'Services' },
-    { id: 'about', label: 'About' },
-    { id: 'process', label: 'Process' },
-    { id: 'contact', label: 'Contact' },
-  ];
+    { path: '/', label: 'Home', icon: Home, show: true },
+    { path: '/browse', label: 'Browse', icon: Search, show: isAuthenticated },
+    { path: '/chat', label: 'Messages', icon: MessageSquare, show: isAuthenticated, badge: unreadCount },
+    { path: '/terms', label: 'Terms', icon: FileText, show: true },
+  ]
 
-  // Behavior: Scroll background transition
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  const dashboardLink = role === 'landlord'
+    ? { path: '/dashboard/landlord', label: 'Dashboard' }
+    : role === 'tenant'
+      ? { path: '/dashboard/tenant', label: 'Dashboard' }
+      : null
 
-  // Behavior: Click outside to close drawer
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen]);
-
-  // Behavior: Active scroll tracking link spy
-  useEffect(() => {
-    const observers = [];
-    
-    const observerCallback = (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          setActiveSection(entry.target.id);
-        }
-      });
-    };
-
-    const observerOptions = { rootMargin: '-30% 0px -60% 0px' };
-    const observer = new IntersectionObserver(observerCallback, observerOptions);
-
-    navItems.forEach((item) => {
-      const el = document.getElementById(item.id);
-      if (el) {
-        observer.observe(el);
-        observers.push(el);
-      }
-    });
-
-    return () => {
-      observers.forEach((el) => observer.unobserve(el));
-    };
-  }, []);
-
-  const handleScrollToSection = (e, id) => {
-    e.preventDefault();
-    setIsOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const isActive = (path) => location.pathname === path
 
   return (
-    <div 
+    <div
       ref={menuRef}
-      className={`fixed top-0 left-0 right-0 w-full z-50 transition-all duration-500 ease-in-out ${
-        isScrolled ? 'pt-2' : 'pt-5'
-      }`}
+      className={`fixed top-0 left-0 right-0 w-full z-50 transition-all duration-500 ease-in-out ${isScrolled ? 'pt-2' : 'pt-5'}`}
     >
       <div className="w-full max-w-7xl mx-auto px-4 select-none">
-        {/* Floating Container with transitions matching the color scheme */}
-        <nav className={`transition-all duration-500 ease-in-out px-6 py-2 rounded-full flex items-center justify-between relative shadow-lg ${
-          isScrolled 
-            ? 'bg-[#6b4423]/90 backdrop-blur-2xl border border-white/10 shadow-2xl' 
+        <nav className={`transition-all duration-500 ease-in-out px-6 py-2 rounded-full flex items-center justify-between relative shadow-lg ${isScrolled
+            ? 'bg-[#6b4423]/90 backdrop-blur-2xl border border-white/10 shadow-2xl'
             : 'bg-white/15 backdrop-blur-xl border border-white/20'
-        }`}>
-          
-          {/* Logo Section pointing to your HomeBridge branding */}
-          <div className="flex items-center gap-3 cursor-pointer group" onClick={(e) => handleScrollToSection(e, 'home')}>
+          }`}>
+
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-3 cursor-pointer group">
             <div className="h-10 w-14 relative flex items-center justify-center overflow-hidden transition-transform duration-300 group-hover:scale-105">
-              {/* Replace 'logo.png' with your actual image path assets */}
-              <img 
-                src={Logo} 
-                alt="HomeBridge Logo" 
-                className="h-full w-full object-contain"
-              />
+              <img src={Logo} alt="HomeBridge Logo" className="h-full w-full object-contain" />
             </div>
             <span className={`font-bold text-lg tracking-wide transition-colors duration-300 ${isScrolled ? 'text-white' : 'text-[#6b4423]'}`}>
               Home<span className={isScrolled ? 'text-orange-200' : 'text-orange-600'}>Bridge</span>
             </span>
-          </div>
+          </Link>
 
-          {/* Animated Hamburger Menu Button */}
-          <button 
+          {/* Animated Hamburger */}
+          <button
             onClick={() => setIsOpen(!isOpen)}
             className={`md:hidden focus:outline-none transition-colors duration-300 z-50 p-2 ${isScrolled ? 'text-white' : 'text-[#6b4423]'}`}
             aria-label="Toggle Menu"
@@ -117,52 +84,165 @@ export default function Navbar() {
             </div>
           </button>
 
-          {/* Smooth Sliding Mobile/Desktop Links Dropdown Drawer */}
-          <div className={`
-            ${isOpen ? 'translate-y-0 opacity-100 pointer-events-auto' : '-translate-y-6 opacity-0 pointer-events-none md:pointer-events-auto md:translate-y-0 md:opacity-100'} 
-            md:flex flex-col md:flex-row items-center gap-6 md:gap-8 
-            absolute md:static top-16 left-0 w-full md:w-auto 
-            p-6 md:p-0 rounded-2xl md:rounded-none shadow-2xl md:shadow-none 
-            transition-all duration-500 ease-out z-40
-            ${isOpen ? 'bg-[#6b4423] border border-white/10' : 'bg-transparent'}
-          `}>
-            {navItems.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a 
-                  key={item.id}
-                  href={`#${item.id}`} 
-                  onClick={(e) => handleScrollToSection(e, item.id)}
-                  className={`text-sm font-semibold transition-all relative py-1.5 duration-300 tracking-wide ${
-                    isScrolled
-                      ? isActive ? 'text-white' : 'text-stone-300 hover:text-white'
-                      : isActive ? 'text-[#6b4423]' : 'text-stone-600 hover:text-[#6b4423]'
-                  } ${isOpen ? '!text-white hover:text-orange-200' : ''}`}
-                >
-                  {item.label}
-                  {/* Sliding Underline Animation */}
-                  <span className={`absolute bottom-0 left-0 h-[2px] rounded-full transition-all duration-300 ease-out hidden md:block ${
-                    isActive ? 'w-full' : 'w-0'
+          {/* Desktop Nav Links */}
+          <div className="hidden md:flex items-center gap-1">
+            {navItems.filter(i => i.show).map((item) => (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`relative px-3 py-2 rounded-lg text-sm font-semibold tracking-wide transition-all duration-300 flex items-center gap-1.5 ${isScrolled
+                    ? isActive(item.path) ? 'text-white' : 'text-stone-300 hover:text-white'
+                    : isActive(item.path) ? 'text-[#6b4423]' : 'text-stone-600 hover:text-[#6b4423]'
+                  }`}
+              >
+                <item.icon size={15} />
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+                {/* Underline indicator */}
+                <span className={`absolute bottom-0 left-0 h-[2px] rounded-full transition-all duration-300 ${isActive(item.path) ? 'w-full' : 'w-0'
                   } ${isScrolled ? 'bg-white' : 'bg-[#6b4423]'}`} />
-                </a>
-              );
-            })}
-            
-            {/* Themed Accent Color Call to Action Button */}
-            <a 
-              href="#get-started" 
-              onClick={(e) => handleScrollToSection(e, 'get-started')}
-              className={`font-semibold px-6 py-2.5 rounded-full text-sm transform active:scale-95 transition-all duration-300 text-center w-full md:w-auto shadow-md ${
-                isScrolled
-                  ? 'bg-white text-[#6b4423] hover:bg-orange-50 shadow-[0_4px_15px_rgba(255,255,255,0.1)]'
-                  : 'bg-[#6b4423] text-white hover:bg-[#523319] shadow-[0_4px_15px_rgba(107,68,35,0.3)]'
-              }`}
-            >
-              Get Started
-            </a>
+              </Link>
+            ))}
+            {dashboardLink && (
+              <Link
+                to={dashboardLink.path}
+                className={`relative px-3 py-2 rounded-lg text-sm font-semibold tracking-wide transition-all duration-300 ${isScrolled
+                    ? isActive(dashboardLink.path) ? 'text-white' : 'text-stone-300 hover:text-white'
+                    : isActive(dashboardLink.path) ? 'text-[#6b4423]' : 'text-stone-600 hover:text-[#6b4423]'
+                  }`}
+              >
+                {dashboardLink.label}
+                <span className={`absolute bottom-0 left-0 h-[2px] rounded-full transition-all duration-300 ${isActive(dashboardLink.path) ? 'w-full' : 'w-0'
+                  } ${isScrolled ? 'bg-white' : 'bg-[#6b4423]'}`} />
+              </Link>
+            )}
+          </div>
+
+          {/* Right: Auth Controls (desktop) */}
+          <div className="hidden md:flex items-center gap-2">
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-white/10 transition-colors"
+                >
+                  {user?.avatar
+                    ? <img src={user.avatar} alt="" className="w-7 h-7 rounded-full object-cover border border-white/20" />
+                    : <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isScrolled ? 'bg-white/20' : 'bg-[#6b4423]/20'}`}>
+                      <User size={14} className={isScrolled ? 'text-white' : 'text-[#6b4423]'} />
+                    </div>
+                  }
+                  <span className={`text-sm font-medium max-w-[100px] truncate ${isScrolled ? 'text-stone-200' : 'text-stone-700'}`}>
+                    {user?.name?.split(' ')[0]}
+                  </span>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  title="Logout"
+                  className={`p-2 rounded-full transition-colors ${isScrolled ? 'text-stone-300 hover:text-white hover:bg-white/10' : 'text-stone-500 hover:text-[#6b4423] hover:bg-[#6b4423]/10'}`}
+                >
+                  <LogOut size={17} />
+                </button>
+              </>
+            ) : (
+              <Link
+                to="/role-select"
+                className={`font-semibold px-5 py-2 rounded-full text-sm transform active:scale-95 transition-all duration-300 shadow-md ${isScrolled
+                    ? 'bg-white text-[#6b4423] hover:bg-orange-50'
+                    : 'bg-[#6b4423] text-white hover:bg-[#523319]'
+                  }`}
+              >
+                Get Started
+              </Link>
+            )}
           </div>
         </nav>
+
+        {/* Mobile Drawer */}
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="md:hidden mt-2 bg-[#6b4423] border border-white/10 rounded-2xl shadow-2xl p-4"
+            >
+              <div className="space-y-1">
+                {navItems.filter(i => i.show).map((item) => (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setIsOpen(false)}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${isActive(item.path)
+                        ? 'bg-white/15 text-white'
+                        : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                  >
+                    <item.icon size={17} />
+                    <span>{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className="ml-auto w-5 h-5 bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+
+                {dashboardLink && (
+                  <Link
+                    to={dashboardLink.path}
+                    onClick={() => setIsOpen(false)}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-colors ${isActive(dashboardLink.path)
+                        ? 'bg-white/15 text-white'
+                        : 'text-stone-300 hover:bg-white/10 hover:text-white'
+                      }`}
+                  >
+                    {dashboardLink.label}
+                  </Link>
+                )}
+
+                <div className="border-t border-white/10 pt-2 mt-2">
+                  {isAuthenticated ? (
+                    <>
+                      <Link
+                        to="/profile"
+                        onClick={() => setIsOpen(false)}
+                        className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-stone-300 hover:bg-white/10 hover:text-white transition-colors"
+                      >
+                        {user?.avatar
+                          ? <img src={user.avatar} alt="" className="w-6 h-6 rounded-full object-cover" />
+                          : <User size={17} />
+                        }
+                        <span>{user?.name?.split(' ')[0] || 'Profile'}</span>
+                      </Link>
+                      <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-300 hover:bg-red-500/10 transition-colors"
+                      >
+                        <LogOut size={17} />
+                        <span>Logout</span>
+                      </button>
+                    </>
+                  ) : (
+                    <Link
+                      to="/role-select"
+                      onClick={() => setIsOpen(false)}
+                      className="block text-center px-4 py-3 rounded-xl text-sm font-semibold bg-white text-[#6b4423] hover:bg-orange-50 transition-colors"
+                    >
+                      Get Started
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
-  );
+  )
 }
